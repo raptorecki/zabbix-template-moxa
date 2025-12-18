@@ -1,0 +1,350 @@
+zabbix_export:
+  version: '6.0'
+  date: '2023-10-27T10:00:00Z'
+  groups:
+    - uuid: 52652776c5964998a127042568603417
+      name: 'Templates/Network Devices'
+  templates:
+    - uuid: c7798b8f4319435ba86700b4fe4c5026
+      template: 'Moxa NPort 5232 SNMP'
+      name: 'Moxa NPort 5232 SNMP'
+      description: |
+        Template for Moxa NPort 5232 2-Port Serial-to-Ethernet Device Server.
+        Based on SNMPv2-MIB, IF-MIB, and RS-232-MIB data.
+
+        The NPort 5232 features 2 RS-232 serial ports and 1 Ethernet port.
+
+        Monitors:
+        - System details (Uptime, Location, Name, Description)
+        - Ethernet Interface Traffic, Status & Errors
+        - Serial Port Traffic (Byte counts) & Operational Status
+        - RS-232 Configuration (Baud Rate, Parity, Stop Bits) via Auto-Discovery
+
+        Tested with firmware version on device NP5232.
+      groups:
+        - name: 'Templates/Network Devices'
+      items:
+        - uuid: 67cb2b3d869b496d9bafcd8fbc49ebf6
+          name: 'Device Contact'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.4.0
+          key: system.contact
+          delay: 1h
+          history: 7d
+          trends: '0'
+          value_type: CHAR
+          description: 'The textual identification of the contact person for this managed node.'
+          inventory_link: CONTACT
+          tags:
+            - tag: component
+              value: system
+        - uuid: 1f358c96837d4e4a8a59aba1d4c3009a
+          name: 'Device Description'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.1.0
+          key: system.descr
+          delay: 1h
+          history: 7d
+          trends: '0'
+          value_type: CHAR
+          description: 'A textual description of the entity. Should return NP5232 for this model.'
+          inventory_link: OS
+          tags:
+            - tag: component
+              value: system
+        - uuid: 928585353dd043589ec3edbae3728bce
+          name: 'Device Location'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.6.0
+          key: system.location
+          delay: 1h
+          history: 7d
+          trends: '0'
+          value_type: CHAR
+          description: 'The physical location of this node.'
+          inventory_link: LOCATION
+          tags:
+            - tag: component
+              value: system
+        - uuid: 1da02d9d4a404a5f837bad9a93123fe3
+          name: 'Device Name'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.5.0
+          key: system.name
+          delay: 1h
+          history: 7d
+          trends: '0'
+          value_type: CHAR
+          description: 'An administratively-assigned name for this managed node.'
+          inventory_link: NAME
+          tags:
+            - tag: component
+              value: system
+        - uuid: 073b67e5f8ae4cdaa1d0da975bc46d6e
+          name: 'System Uptime'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.1.3.0
+          key: system.uptime
+          delay: 1m
+          history: 7d
+          units: uptime
+          preprocessing:
+            - type: MULTIPLIER
+              parameters:
+                - '0.01'
+          tags:
+            - tag: component
+              value: system
+          triggers:
+            - uuid: e3f403efc8864d69ac02066d73ad337c
+              expression: 'last(/Moxa NPort 5232 SNMP/system.uptime)<10m'
+              name: 'Device has been restarted'
+              priority: WARNING
+              description: 'Uptime is less than 10 minutes.'
+              tags:
+                - tag: scope
+                  value: availability
+        - uuid: 8c3e3b68d38644acb3b8c3f1f6ceee92
+          name: 'Number of RS-232 Ports'
+          type: SNMP_AGENT
+          snmp_oid: 1.3.6.1.2.1.10.33.1.0
+          key: rs232.port.count
+          delay: 1h
+          history: 7d
+          description: 'The number of RS-232 ports on this device. Should be 2 for NPort 5232.'
+          tags:
+            - tag: component
+              value: serial
+
+      discovery_rules:
+        - uuid: c80dacde797147f18486aef68e15d153
+          name: 'Network Interface Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#IFDESCR},1.3.6.1.2.1.2.2.1.2,{#IFINDEX},1.3.6.1.2.1.2.2.1.1,{#IFTYPE},1.3.6.1.2.1.2.2.1.3]'
+          key: net.if.discovery
+          delay: 1h
+          description: 'Discovers all network interfaces including Ethernet (ifType=6) and RS-232 serial ports (ifType=33).'
+          item_prototypes:
+            - uuid: 69c84c58687849ecb28f3e81cb0eddf9
+              name: 'Interface {#IFDESCR}: Incoming Traffic'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.10.{#IFINDEX}'
+              key: 'net.if.in.octets[{#IFINDEX}]'
+              delay: 3m
+              history: 7d
+              units: bps
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                  parameters: ['']
+                - type: MULTIPLIER
+                  parameters: ['8']
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFDESCR}'
+            - uuid: 24139ddd68cb4b93b6a5a295fe3cc1b4
+              name: 'Interface {#IFDESCR}: Outgoing Traffic'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.16.{#IFINDEX}'
+              key: 'net.if.out.octets[{#IFINDEX}]'
+              delay: 3m
+              history: 7d
+              units: bps
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                  parameters: ['']
+                - type: MULTIPLIER
+                  parameters: ['8']
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFDESCR}'
+            - uuid: b75138eaf5f34c778860fdab5c03d088
+              name: 'Interface {#IFDESCR}: Operational Status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.8.{#IFINDEX}'
+              key: 'net.if.operstatus[{#IFINDEX}]'
+              delay: 3m
+              history: 7d
+              description: 'Current operational status of the interface. 1=up, 2=down, 3=testing, 4=unknown, 5=dormant, 6=notPresent, 7=lowerLayerDown'
+              valuemap:
+                name: 'SNMP Interface Status'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFDESCR}'
+              trigger_prototypes:
+                - uuid: 5cd2f57fe42b451284ee6165338c23aa
+                  expression: 'last(/Moxa NPort 5232 SNMP/net.if.operstatus[{#IFINDEX}])=2'
+                  name: 'Interface {#IFDESCR} is Down'
+                  priority: AVERAGE
+                  description: 'Interface is operationally down.'
+            - uuid: 7b39dd63051d479b951ee93745407450
+              name: 'Interface {#IFDESCR}: Inbound Errors'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.14.{#IFINDEX}'
+              key: 'net.if.in.errors[{#IFINDEX}]'
+              delay: 3m
+              history: 7d
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                  parameters: ['']
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFDESCR}'
+              trigger_prototypes:
+                - uuid: f5b3e709c115472d9c152ef09bb65b53
+                  expression: 'min(/Moxa NPort 5232 SNMP/net.if.in.errors[{#IFINDEX}],5m)>0'
+                  name: 'Interface {#IFDESCR}: High Input Error Rate'
+                  priority: WARNING
+                  description: 'Errors detected on interface receive.'
+            - uuid: adf8d0bd43604245ab54e0fdd4faf334
+              name: 'Interface {#IFDESCR}: Outbound Errors'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.20.{#IFINDEX}'
+              key: 'net.if.out.errors[{#IFINDEX}]'
+              delay: 3m
+              history: 7d
+              preprocessing:
+                - type: CHANGE_PER_SECOND
+                  parameters: ['']
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFDESCR}'
+            - uuid: dcb030caea1348d18f14d9e628bcafcb
+              name: 'Interface {#IFDESCR}: Administrative Status'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.7.{#IFINDEX}'
+              key: 'net.if.adminstatus[{#IFINDEX}]'
+              delay: 3m
+              history: 7d
+              description: 'The desired state of the interface. 1=up, 2=down, 3=testing'
+              valuemap:
+                name: 'SNMP Interface Status'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFDESCR}'
+            - uuid: b34fb629757a45d2b75bce2f2dd4dbae
+              name: 'Interface {#IFDESCR}: Speed'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.2.2.1.5.{#IFINDEX}'
+              key: 'net.if.speed[{#IFINDEX}]'
+              delay: 5m
+              history: 7d
+              units: bps
+              description: 'An estimate of the interface current bandwidth in bits per second. For Ethernet: 100000000 (100Mbps). For serial ports: baud rate (e.g., 9600).'
+              tags:
+                - tag: component
+                  value: network
+                - tag: interface
+                  value: '{#IFDESCR}'
+
+        # RS-232 Serial Port Discovery
+        - uuid: 1a374ec2416040bba03787f8702b48be
+          name: 'RS-232 Serial Port Discovery'
+          type: SNMP_AGENT
+          snmp_oid: 'discovery[{#RS232PORT},1.3.6.1.2.1.10.33.2.1.1]'
+          key: rs232.port.discovery
+          delay: 1h
+          description: 'Discovers RS-232 serial ports via rs232PortTable. NPort 5232 has 2 serial ports.'
+          item_prototypes:
+            - uuid: 25acd597d3d44e3488cfb23e62404194
+              name: 'RS-232 Port {#RS232PORT}: Input Baud Rate'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.10.33.2.1.5.{#RS232PORT}'
+              key: 'rs232.port.baud.in[{#RS232PORT}]'
+              delay: 5m
+              history: 7d
+              units: bps
+              description: 'The port input speed in bits per second (baud rate).'
+              tags:
+                - tag: component
+                  value: serial
+                - tag: port
+                  value: '{#RS232PORT}'
+            - uuid: c2e04fd54c594a718232b4aee946587e
+              name: 'RS-232 Port {#RS232PORT}: Output Baud Rate'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.10.33.2.1.6.{#RS232PORT}'
+              key: 'rs232.port.baud.out[{#RS232PORT}]'
+              delay: 5m
+              history: 7d
+              units: bps
+              description: 'The port output speed in bits per second (baud rate).'
+              tags:
+                - tag: component
+                  value: serial
+                - tag: port
+                  value: '{#RS232PORT}'
+            - uuid: ba877cb57624491680175110092d4b3e
+              name: 'RS-232 Port {#RS232PORT}: Type'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.10.33.2.1.2.{#RS232PORT}'
+              key: 'rs232.port.type[{#RS232PORT}]'
+              delay: 1h
+              history: 7d
+              description: 'The port hardware type. Typically returns 1 for rs232(1).'
+              tags:
+                - tag: component
+                  value: serial
+                - tag: port
+                  value: '{#RS232PORT}'
+            - uuid: 1130204afd524d248fccabd2685c4840
+              name: 'RS-232 Port {#RS232PORT}: In Signals State'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.10.33.2.1.3.{#RS232PORT}'
+              key: 'rs232.port.in.signals[{#RS232PORT}]'
+              delay: 1m
+              history: 7d
+              description: 'The state of incoming hardware signals (RS-232 control signals bitmap).'
+              tags:
+                - tag: component
+                  value: serial
+                - tag: port
+                  value: '{#RS232PORT}'
+            - uuid: 46e96b61d09e4fcc80d6744bd4a65e31
+              name: 'RS-232 Port {#RS232PORT}: Out Signals State'
+              type: SNMP_AGENT
+              snmp_oid: '1.3.6.1.2.1.10.33.2.1.4.{#RS232PORT}'
+              key: 'rs232.port.out.signals[{#RS232PORT}]'
+              delay: 1m
+              history: 7d
+              description: 'The state of outgoing hardware signals (RS-232 control signals bitmap).'
+              tags:
+                - tag: component
+                  value: serial
+                - tag: port
+                  value: '{#RS232PORT}'
+
+      macros:
+        - macro: '{$SNMP_COMMUNITY}'
+          value: 'public'
+          description: 'Community string for SNMP v1/v2'
+
+      valuemaps:
+        - uuid: bf1f2d74946d40db9e131e90abd3d584
+          name: 'SNMP Interface Status'
+          mappings:
+            - value: '1'
+              newvalue: 'Up'
+            - value: '2'
+              newvalue: 'Down'
+            - value: '3'
+              newvalue: 'Testing'
+            - value: '4'
+              newvalue: 'Unknown'
+            - value: '5'
+              newvalue: 'Dormant'
+            - value: '6'
+              newvalue: 'NotPresent'
+            - value: '7'
+              newvalue: 'LowerLayerDown'
